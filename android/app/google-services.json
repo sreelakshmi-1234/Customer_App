@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "77776296614",
+    "project_id": "atidi-2a370",
+    "storage_bucket": "atidi-2a370.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:77776296614:android:ccd662602faf59df8c7267",
+        "android_client_info": {
+          "package_name": "com.atidi_patient.app"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyDv5YQhHR4A7JxysFO42Wl8tc83ir8syJc"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}
