@@ -191,6 +191,35 @@ class LoginController extends BaseController {
     return response;
   }
 
+  Future<PasswordResponse?> changePasswordWithCurrentPassword({
+    required String currentPassword,
+    required String newPassword,
+  }) async {
+    PasswordResponse? response;
+    try {
+      isLoading.value = true;
+      response = await AuthRepo().changePasswordWithCurrentPassword({
+        'current_password': currentPassword,
+        'new_password': newPassword,
+      });
+      if (response?.success == true) {
+        successToast(
+          message: response?.message ?? 'Password changed successfully',
+        );
+      } else {
+        warningToast(message: response?.message ?? 'Failed to change password');
+      }
+    } catch (e) {
+      print('Authenticated Change Password Error : $e');
+      warningToast(message: 'Unable to change password. Please try again.');
+      return null;
+    } finally {
+      isLoading.value = false;
+      update();
+    }
+    return response;
+  }
+
   Future<bool?> logout() async {
     bool isLoggedOut = false;
     try {

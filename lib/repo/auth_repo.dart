@@ -147,6 +147,16 @@ class AuthRepo {
     }
   }
 
+  Future<PasswordResponse?> changePasswordWithCurrentPassword(body) async {
+    try {
+      var response = await apiClient.post('/api/user/change-password', body);
+      return PasswordResponse.fromJson(response);
+    } catch (e) {
+      print('Authenticated Change Password Error : $e');
+      return null;
+    }
+  }
+
   Future<RelationChangeResponse?> changeRelation(body) async {
     try {
       var response = await apiClient.post('/api/clinic/branchselect', body);
