@@ -236,7 +236,7 @@ class AppointmentDetailsController extends GetxController {
 
     if (userData != null) {
       patientName.value = userData.fullName ?? '';
-      patientType.value = userData.relation ?? 'NEW';
+      patientType.value = splashCtrl.loginStatus == 0 ? 'NEW' : '';
       phoneNumber.value = userData.phoneNumber ?? '';
       emailAddress.value = userData.email ?? '';
     }
@@ -254,7 +254,7 @@ class AppointmentDetailsController extends GetxController {
 
     if (userData != null) {
       patientName.value = userData.fullName ?? '';
-      patientType.value = userData.relation ?? 'NEW';
+      patientType.value = splashCtrl.loginStatus == 0 ? 'NEW' : '';
       phoneNumber.value = userData.phoneNumber ?? '';
       emailAddress.value = userData.email ?? '';
     }

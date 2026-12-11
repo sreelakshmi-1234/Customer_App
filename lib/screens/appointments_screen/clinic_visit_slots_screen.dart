@@ -743,7 +743,7 @@ class ClinicVisitSlotsScreen extends StatelessWidget {
           }
 
           return AlertDialog(
-            alignment: const Alignment(0, 0.12),
+            alignment: Alignment.center,
             titlePadding: const EdgeInsets.fromLTRB(16, 16, 8, 8),
             contentPadding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
             title: Row(
@@ -825,7 +825,7 @@ class ClinicVisitSlotsScreen extends StatelessWidget {
                   ),
                   const SizedBox(height: 8),
                   SizedBox(
-                    height: weekCount * 42,
+                    height: weekCount * 39,
                     child: GridView.builder(
                       physics: const NeverScrollableScrollPhysics(),
                       itemCount: weekCount * 7,
