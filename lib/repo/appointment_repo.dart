@@ -1,3 +1,5 @@
+import 'dart:developer' as developer;
+
 import 'package:atidi_patient/api_service/api_client.dart';
 import 'package:atidi_patient/models/appointments_model/add_appointment_response.dart';
 import 'package:atidi_patient/models/appointments_model/all_appointments_response.dart';
@@ -8,6 +10,7 @@ import 'package:atidi_patient/models/appointments_model/doctors_list_response.da
 import 'package:atidi_patient/models/appointments_model/edit_appointment_response.dart';
 import 'package:atidi_patient/models/appointments_model/follow_up_response.dart';
 import 'package:atidi_patient/models/appointments_model/reschedule_appointment_response.dart';
+import 'package:atidi_patient/models/appointments_model/slot_availability_response.dart';
 import 'package:atidi_patient/models/appointments_model/time_slots_response.dart';
 import 'package:atidi_patient/models/home_model/view_clinic_response.dart';
 
@@ -89,6 +92,25 @@ class AppointmentRepo {
       return ClinicSlotResponse.fromJson(response);
     } catch (e) {
       print('Error fetching time slots: $e');
+      return null;
+    }
+  }
+
+  Future<SlotAvailabilityResponse?> getSlotAvailability(
+    Map<String, dynamic> body,
+  ) async {
+    try {
+      final response = await apiClient.post(
+        '/api/clinic/slot-availability',
+        body,
+      );
+      return SlotAvailabilityResponse.fromJson(response);
+    } catch (e) {
+      developer.log(
+        'Error fetching slot availability',
+        name: 'AppointmentRepo',
+        error: e,
+      );
       return null;
     }
   }

@@ -1,5 +1,8 @@
 import 'package:atidi_patient/models/home_model/view_clinic_response.dart';
+import 'package:atidi_patient/models/appointments_model/slot_availability_response.dart';
+import 'package:atidi_patient/repo/appointment_repo.dart';
 import 'package:atidi_patient/utils/index.dart';
+import 'package:atidi_patient/utils/toast_utils.dart';
 import 'package:get/get.dart';
 
 class ClinicVisitSlotsController extends GetxController {
@@ -19,6 +22,9 @@ class ClinicVisitSlotsController extends GetxController {
   final RxnString selectedTimeSlot = RxnString();
   final RxnInt selectedDoctorId = RxnInt();
   final Rxn<DateTime> customSelectedDate = Rxn<DateTime>();
+  final RxMap<String, SlotDateAvailability> dateAvailability =
+      <String, SlotDateAvailability>{}.obs;
+  final RxBool isLoadingAvailability = false.obs;
 
   @override
   void onInit() {
@@ -38,8 +44,77 @@ class ClinicVisitSlotsController extends GetxController {
       selectedDoctorId.value = doctorId;
     }
 
+    final dates = _getDateTabs();
+    if (dates.isNotEmpty) {
+      await loadAvailabilityRange(
+        dates.first['date'] as DateTime,
+        dates.last['date'] as DateTime,
+        clearExisting: true,
+      );
+    }
     _loadSlotsForSelectedDate();
   }
+
+  Future<void> loadMonthAvailability(DateTime month) {
+    final firstDate = DateTime(month.year, month.month);
+    final lastDate = DateTime(month.year, month.month + 1, 0);
+    return loadAvailabilityRange(firstDate, lastDate);
+  }
+
+  Future<void> refreshAvailability() async {
+    final dates = _getDateTabs();
+    if (dates.isNotEmpty) {
+      await loadAvailabilityRange(
+        dates.first['date'] as DateTime,
+        dates.last['date'] as DateTime,
+        clearExisting: true,
+      );
+    }
+    if (customSelectedDate.value != null) {
+      await loadMonthAvailability(customSelectedDate.value!);
+    }
+    _loadSlotsForSelectedDate();
+  }
+
+  Future<void> loadAvailabilityRange(
+    DateTime startDate,
+    DateTime endDate, {
+    bool clearExisting = false,
+  }) async {
+    final clinicId = clinics?.clinicId ?? branchId;
+    if (clinicId == null) {
+      warningToast(message: 'Clinic is unavailable');
+      return;
+    }
+
+    isLoadingAvailability.value = true;
+    if (clearExisting) {
+      dateAvailability.clear();
+    }
+
+    final doctorIdForApi = getDoctorIdForAPI();
+    final response = await AppointmentRepo().getSlotAvailability({
+      'clinic_id': clinicId,
+      'doctor_id': doctorIdForApi,
+      'start_date': _dateKey(startDate),
+      'end_date': _dateKey(endDate),
+      'token': splashCtrl.token,
+    });
+
+    if (response == null || response.success != true) {
+      isLoadingAvailability.value = false;
+      warningToast(message: 'Could not load date availability');
+      return;
+    }
+
+    for (final item in response.availability) {
+      dateAvailability[item.date] = item;
+    }
+    isLoadingAvailability.value = false;
+  }
+
+  String _dateKey(DateTime date) =>
+      '${date.year.toString().padLeft(4, '0')}-${date.month.toString().padLeft(2, '0')}-${date.day.toString().padLeft(2, '0')}';
 
   void _loadSlotsForSelectedDate() {
     DateTime? selectedDate;
@@ -70,12 +145,21 @@ class ClinicVisitSlotsController extends GetxController {
     }
   }
 
-  void selectDoctor(int? doctorId) {
+  Future<void> selectDoctor(int? doctorId) async {
     selectedDoctorId.value = doctorId;
+    selectedDateIndex.value = 0;
     selectedTimeSlot.value = null;
     appointmentCtrl.timeSlotsResponse.value = null;
     appointmentCtrl.clinicSlotsOptions.clear();
     appointmentCtrl.isLoadingTimeSlots.value = true;
+    final dates = _getDateTabs();
+    if (dates.isNotEmpty) {
+      await loadAvailabilityRange(
+        dates.first['date'] as DateTime,
+        dates.last['date'] as DateTime,
+        clearExisting: true,
+      );
+    }
     _loadSlotsForSelectedDate();
   }
 
@@ -174,7 +258,7 @@ class ClinicVisitSlotsController extends GetxController {
     final now = DateTime.now();
     final dates = <Map<String, dynamic>>[];
 
-    for (int i = 0; i < 7; i++) {
+    for (int i = 0; i < 3; i++) {
       final date = now.add(Duration(days: i));
       String label;
       if (i == 0) {
@@ -215,6 +299,12 @@ class ClinicVisitSlotsController extends GetxController {
   }
 
   int getSlotCountForDateTab(int index) {
+    final dates = _getDateTabs();
+    if (index < 0 || index >= dates.length) return 0;
+    final date = dates[index]['date'] as DateTime;
+    final count = dateAvailability[_dateKey(date)]?.availableSlots;
+    if (count != null) return count;
+
     if (index == selectedDateIndex.value) {
       final allSlots = <String>[];
 
@@ -241,6 +331,10 @@ class ClinicVisitSlotsController extends GetxController {
     }
 
     return 0;
+  }
+
+  SlotDateAvailability? getAvailabilityForDate(DateTime date) {
+    return dateAvailability[_dateKey(date)];
   }
 
   List<String> getAvailableSlots() {
