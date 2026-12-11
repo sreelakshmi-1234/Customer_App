@@ -324,10 +324,28 @@ class _AppointmentDetailsScreenState extends State<AppointmentDetailsScreen> {
                           if (value != null) {
                             controller.selectedAppointmentType.value = value;
                             controller.appointmentTypeController.text = value;
+                            controller.appointmentTypeError.value = '';
                           }
                         },
+                        hasError:
+                            controller.appointmentTypeError.value.isNotEmpty,
                       );
                     }),
+              Obx(
+                () => controller.appointmentTypeError.value.isEmpty
+                    ? const SizedBox.shrink()
+                    : Padding(
+                        padding: const EdgeInsets.only(top: 8),
+                        child: Text(
+                          controller.appointmentTypeError.value,
+                          style: AppTextStyles.roboto.copyWith(
+                            fontSize: 13,
+                            fontWeight: FontWeight.w500,
+                            color: Colors.red,
+                          ),
+                        ),
+                      ),
+              ),
             ],
           ),
         ],
