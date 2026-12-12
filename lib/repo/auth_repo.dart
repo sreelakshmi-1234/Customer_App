@@ -31,37 +31,34 @@ class AuthRepo {
   }
 
   Future<LoginResponse?> logIn(body) async {
-    // print(body);
-    try {
-      var response = await apiClient.post('/api/user/Login', body);
-      // print("response123: $response");
-      bool isSuccess = false;
-      if (response["success"] is bool) {
-        isSuccess = response["success"] == true;
-      } else {
-        isSuccess = response["success"].toString().toLowerCase() == "true";
-      }
+    final response = await apiClient.post(
+      '/api/user/login',
+      body,
+      disableRetry: true,
+      disableCacheFallback: true,
+      connectTimeout: const Duration(seconds: 8),
+      sendTimeout: const Duration(seconds: 8),
+      receiveTimeout: const Duration(seconds: 15),
+    );
+    final isSuccess =
+        response["success"] == true ||
+        response["success"].toString().toLowerCase() == "true";
 
-      if (isSuccess) {
-        var loginResponse = LoginResponse.fromJson(response);
+    if (isSuccess) {
+      final loginResponse = LoginResponse.fromJson(response);
 
-        if (loginResponse.data?.role?.toLowerCase() == "patient") {
-          return loginResponse;
-        } else {
-          warningToast(message: "Invalid credentials");
-          return null;
-        }
+      if (loginResponse.data?.role?.toLowerCase() == "patient") {
+        return loginResponse;
       } else {
-        warningToast(
-          message:
-              "${response["msg"] ?? response["message"] ?? "Login failed"}",
-        );
-        return LoginResponse.fromJson(response);
+        warningToast(message: "Invalid credentials");
+        return null;
       }
-    } catch (e) {
-      print('Login Error : $e');
-      return null;
     }
+
+    warningToast(
+      message: "${response["msg"] ?? response["message"] ?? "Login failed"}",
+    );
+    return LoginResponse.fromJson(response);
   }
 
   Future<bool> logout(String token, {String? fcmToken}) async {
@@ -145,6 +142,34 @@ class AuthRepo {
       print('Change Password Error : $e');
       return null;
     }
+  }
+
+  Future<PasswordResponse?> changePasswordWithCurrentPassword(
+    Map<String, dynamic> body,
+    String token,
+  ) async {
+    final response = await apiClient.post(
+      '/auth/change-password',
+      body,
+      headers: {'Authorization': 'Bearer $token'},
+      disableRetry: true,
+      disableCacheFallback: true,
+      connectTimeout: const Duration(seconds: 8),
+      sendTimeout: const Duration(seconds: 8),
+      receiveTimeout: const Duration(seconds: 15),
+    );
+    return PasswordResponse.fromJson(response);
+  }
+
+  Future<bool> getPasswordStatus(String token) async {
+    final response = await apiClient.get(
+      '/auth/password-status',
+      headers: {'Authorization': 'Bearer $token'},
+    );
+    if (response is Map && response['hasPassword'] is bool) {
+      return response['hasPassword'] as bool;
+    }
+    throw const FormatException('Invalid password status response');
   }
 
   Future<RelationChangeResponse?> changeRelation(body) async {

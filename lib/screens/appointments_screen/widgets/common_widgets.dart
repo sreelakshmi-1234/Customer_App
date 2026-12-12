@@ -83,6 +83,7 @@ class FormDropdown extends StatelessWidget {
   final List<String> items;
   final List<String> disabledItems;
   final ValueChanged<String?> onChanged;
+  final bool hasError;
 
   const FormDropdown({
     super.key,
@@ -91,6 +92,7 @@ class FormDropdown extends StatelessWidget {
     required this.items,
     this.disabledItems = const [],
     required this.onChanged,
+    this.hasError = false,
   });
 
   @override
@@ -100,7 +102,10 @@ class FormDropdown extends StatelessWidget {
       decoration: BoxDecoration(
         color: Colors.white,
         borderRadius: BorderRadius.circular(15),
-        border: Border.all(color: AppColors.border),
+        border: Border.all(
+          color: hasError ? Colors.red : AppColors.border,
+          width: hasError ? 1.5 : 1,
+        ),
       ),
       padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 4),
       child: DropdownButtonFormField<String>(

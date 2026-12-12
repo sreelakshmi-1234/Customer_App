@@ -3,6 +3,7 @@ import 'package:atidi_patient/models/login_model/otp_response.dart';
 import 'package:atidi_patient/models/login_model/password_response.dart';
 import 'package:atidi_patient/models/userData_model/userData_reponse.dart';
 import 'package:atidi_patient/repo/auth_repo.dart';
+import 'package:atidi_patient/api_service/dio_client.dart';
 import 'package:atidi_patient/screens/bottom_bar_screen/bottom_bar_screen.dart';
 import 'package:atidi_patient/utils/index.dart';
 import 'package:atidi_patient/utils/toast_utils.dart';
@@ -76,8 +77,10 @@ class LoginController extends BaseController {
         phoneController.clear();
         splashCtrl.changeLoginStatus(true);
         splashCtrl.changeUser(response?.data?.toJson() ?? UserData().toJson());
-        splashCtrl.changeToken(response?.data?.authToken ?? "");
-        splashCtrl.changePrimaryToken(response?.data?.authToken ?? "");
+        final authToken = response?.data?.authToken ?? "";
+        splashCtrl.changeToken(authToken);
+        splashCtrl.changePrimaryToken(authToken);
+        await DioClient.instance.setAuthToken(authToken);
         splashCtrl.changePrimaryUserId(response?.data?.id);
         splashCtrl.changeStatus(response?.data?.loginStatus ?? 0);
         splashCtrl.fetchS3BucketLink();
@@ -96,7 +99,11 @@ class LoginController extends BaseController {
       loaderController.hideLoader();
       isLoading.value = false;
       print('Login exception: $e');
-      showSnackBar('An error occurred during login. Please try again.');
+      showSnackBar(
+        e is String && e.isNotEmpty
+            ? e
+            : 'Could not connect to the server. Please try again.',
+      );
     }
   }
 
@@ -107,7 +114,9 @@ class LoginController extends BaseController {
       var body = {"email": splashCtrl.email, "password": password};
       response = await AuthRepo().setPassword(body);
       if (response?.success == true) {
-        splashCtrl.changeToken(response?.authToken ?? "");
+        final authToken = response?.authToken ?? "";
+        splashCtrl.changeToken(authToken);
+        await DioClient.instance.setAuthToken(authToken);
         splashCtrl.changeLoginStatus(true);
         successToast(message: 'Password set successfully!');
       } else {
@@ -191,6 +200,39 @@ class LoginController extends BaseController {
     return response;
   }
 
+  Future<PasswordResponse?> changePasswordWithCurrentPassword({
+    required String currentPassword,
+    required String newPassword,
+  }) async {
+    PasswordResponse? response;
+    try {
+      isLoading.value = true;
+      response = await AuthRepo().changePasswordWithCurrentPassword({
+        'currentPassword': currentPassword,
+        'newPassword': newPassword,
+      }, splashCtrl.token);
+      if (response?.success == true) {
+        final newToken = response?.authToken;
+        if (newToken != null && newToken.isNotEmpty) {
+          splashCtrl.changeToken(newToken);
+          if (splashCtrl.primaryUserId == null ||
+              splashCtrl.primaryUserId == profileCtrl.userData.value?.id) {
+            splashCtrl.changePrimaryToken(newToken);
+          }
+          await DioClient.instance.setAuthToken(newToken);
+        }
+      }
+    } finally {
+      isLoading.value = false;
+      update();
+    }
+    return response;
+  }
+
+  Future<bool> getPasswordStatus() {
+    return AuthRepo().getPasswordStatus(splashCtrl.token);
+  }
+
   Future<bool?> logout() async {
     bool isLoggedOut = false;
     try {
@@ -211,6 +253,7 @@ class LoginController extends BaseController {
   }
 
   Future<void> logoutAndClearAll() async {
+    await DioClient.instance.setAuthToken("");
     Hive.box('apicacheBox').clear();
     bottomCtrl.changeScreen(0);
 

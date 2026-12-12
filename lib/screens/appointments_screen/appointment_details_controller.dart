@@ -36,6 +36,7 @@ class AppointmentDetailsController extends GetxController {
   final RxString emailAddress = ''.obs;
 
   final RxnString selectedAppointmentType = RxnString();
+  final RxString appointmentTypeError = ''.obs;
   final RxString appointmentDate = ''.obs;
   final RxString originalAppointmentDate = ''.obs;
   final RxString originalAppointmentTime = ''.obs;
@@ -130,6 +131,7 @@ class AppointmentDetailsController extends GetxController {
     originalAppointmentTime.close();
     originalAppointmentDate.close();
     selectedAppointmentType.close();
+    appointmentTypeError.close();
     super.onClose();
   }
 
@@ -234,7 +236,7 @@ class AppointmentDetailsController extends GetxController {
 
     if (userData != null) {
       patientName.value = userData.fullName ?? '';
-      patientType.value = userData.relation ?? 'NEW';
+      patientType.value = splashCtrl.loginStatus == 0 ? 'NEW' : '';
       phoneNumber.value = userData.phoneNumber ?? '';
       emailAddress.value = userData.email ?? '';
     }
@@ -252,7 +254,7 @@ class AppointmentDetailsController extends GetxController {
 
     if (userData != null) {
       patientName.value = userData.fullName ?? '';
-      patientType.value = userData.relation ?? 'NEW';
+      patientType.value = splashCtrl.loginStatus == 0 ? 'NEW' : '';
       phoneNumber.value = userData.phoneNumber ?? '';
       emailAddress.value = userData.email ?? '';
     }
@@ -958,6 +960,8 @@ class AppointmentDetailsController extends GetxController {
   }
 
   bool validateForm() {
+    appointmentTypeError.value = '';
+
     if (selectedTimeSlot.value == null || selectedTimeSlot.value!.isEmpty) {
       warningToast(message: 'Please select a time slot');
       return false;
@@ -965,7 +969,7 @@ class AppointmentDetailsController extends GetxController {
 
     if (selectedAppointmentType.value == null ||
         selectedAppointmentType.value!.isEmpty) {
-      warningToast(message: 'Please select an appointment type');
+      appointmentTypeError.value = 'Please select an appointment type';
       return false;
     }
 

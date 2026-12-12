@@ -7,6 +7,7 @@ import 'package:atidi_patient/models/reports_model/files_response.dart';
 import 'package:atidi_patient/repo/reports_repo.dart';
 import 'package:atidi_patient/utils/base_controller.dart';
 import 'package:atidi_patient/utils/index.dart';
+import 'package:atidi_patient/utils/toast_utils.dart';
 import 'package:dio/dio.dart' as dio;
 import 'package:get/get.dart';
 import 'package:path_provider/path_provider.dart';
@@ -210,7 +211,11 @@ class ReportsController extends BaseController {
       final response = await ReportsRepo().sendEmailMedications(body);
 
       if (action == 'download' && response is List<int>) {
-        final success = await _saveFileToDevice(response, appointmentId);
+        final success = await _saveFileToDevice(
+          response,
+          appointmentId,
+          showSaveLocation: true,
+        );
         downloadingMedications[compositeKey] = false;
         return success;
       }
@@ -260,7 +265,11 @@ class ReportsController extends BaseController {
     return 'pdf';
   }
 
-  Future<bool> _saveFileToDevice(List<int> fileBytes, int appointmentId) async {
+  Future<bool> _saveFileToDevice(
+    List<int> fileBytes,
+    int appointmentId, {
+    required bool showSaveLocation,
+  }) async {
     try {
       final fileType = _detectFileType(fileBytes);
       final isImage = fileType == 'jpg' || fileType == 'png';
@@ -408,21 +417,27 @@ class ReportsController extends BaseController {
       final file = File(filePath);
 
       if (await file.exists()) {
+        var openFailed = false;
         try {
           final result = await OpenFile.open(filePath);
           if (result.type != ResultType.done) {
             print("Could not open file: ${result.message}");
-            Get.snackbar(
-              isImage ? 'Image Saved to Gallery' : 'File Downloaded',
-              isImage ? 'Image saved to gallery' : 'File saved to: $filePath',
-              snackPosition: SnackPosition.BOTTOM,
-              duration: const Duration(seconds: 3),
-            );
+            openFailed = true;
           } else {
             print("File opened successfully");
           }
         } catch (e) {
           print(" Error opening file: $e");
+          openFailed = true;
+        }
+
+        if (showSaveLocation) {
+          successToast(
+            message: isImage
+                ? 'Image saved to Gallery'
+                : 'File downloaded successfully',
+          );
+        } else if (openFailed) {
           Get.snackbar(
             isImage ? 'Image Saved to Gallery' : 'File Downloaded',
             isImage ? 'Image saved to gallery' : 'File saved to: $filePath',
@@ -457,7 +472,11 @@ class ReportsController extends BaseController {
       // print("Download Report Response type: ${response.runtimeType}");
 
       if (response is List<int>) {
-        final success = await _saveFileToDevice(response, reportId);
+        final success = await _saveFileToDevice(
+          response,
+          reportId,
+          showSaveLocation: !isViewing,
+        );
         if (isViewing) {
           viewingReports[reportId] = false;
         } else {

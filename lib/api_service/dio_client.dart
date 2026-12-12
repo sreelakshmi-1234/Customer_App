@@ -9,9 +9,13 @@ class DioClient {
 
   late Dio _dio;
 
-  // Configuration
-  // static const String _baseUrl = 'https://dev-api.atidinricare.com';
-  static const String _baseUrl = 'https://api.atidinricare.com';
+  // Override for the target device, e.g. --dart-define=API_BASE_URL=https://api.example.com
+  static const String _baseUrl = String.fromEnvironment(
+    'API_BASE_URL',
+    defaultValue: kDebugMode
+        ? 'http://127.0.0.1:8000'
+        : 'https://api.atidinricare.com',
+  );
 
   static const Duration _connectTimeout = Duration(seconds: 30);
   static const Duration _receiveTimeout = Duration(seconds: 30);
@@ -113,9 +117,14 @@ class DioClient {
 
   /// Handle request before sending
   Future<void> _onRequest(RequestOptions options) async {
-    final token = await _getAuthToken();
-    if (token != null) {
-      options.headers['Authorization'] = 'Bearer $token';
+    final hasExplicitAuthorization = options.headers.keys.any(
+      (key) => key.toLowerCase() == 'authorization',
+    );
+    if (!hasExplicitAuthorization) {
+      final token = await _getAuthToken();
+      if (token != null && token.isNotEmpty) {
+        options.headers['Authorization'] = 'Bearer $token';
+      }
     }
 
     // Add request ID for tracking
@@ -174,6 +183,9 @@ class DioClient {
 
   /// Handle timeout errors
   Future<Response?> _handleTimeoutError(DioException error) async {
+    if (error.requestOptions.extra['disableCacheFallback'] == true) {
+      return null;
+    }
     // debugPrint('Timeout error occurred');
     final cachedResponse = await _getCachedResponse(error.requestOptions);
     if (cachedResponse != null) {
@@ -208,6 +220,9 @@ class DioClient {
 
   /// Handle connection errors
   Future<Response?> _handleConnectionError(DioException error) async {
+    if (error.requestOptions.extra['disableCacheFallback'] == true) {
+      return null;
+    }
     // debugPrint('Connection error: No internet connection');
     final cachedResponse = await _getCachedResponse(error.requestOptions);
     if (cachedResponse != null) {
@@ -501,7 +516,11 @@ class DioClient {
   Future<void> setAuthToken(String token) async {
     try {
       final prefs = await SharedPreferences.getInstance();
-      await prefs.setString('auth_token', token);
+      if (token.isEmpty) {
+        await prefs.remove('auth_token');
+      } else {
+        await prefs.setString('auth_token', token);
+      }
     } catch (e) {
       // debugPrint('Error setting auth token: $e');
     }
@@ -591,6 +610,7 @@ class RetryInterceptor extends Interceptor {
   }
 
   bool _shouldRetry(DioException error) {
+    if (error.requestOptions.extra['disableRetry'] == true) return false;
     return error.type == DioExceptionType.connectionTimeout ||
         error.type == DioExceptionType.sendTimeout ||
         error.type == DioExceptionType.receiveTimeout ||

@@ -6,6 +6,7 @@ import 'package:atidi_patient/screens/bills_screen/payment_transaction_screen.da
 import 'package:atidi_patient/screens/home_screen/notification_screen.dart';
 import 'package:atidi_patient/screens/auth_screens/splash_screen.dart';
 import 'package:atidi_patient/screens/profile_screen/profile_screen.dart';
+import 'package:atidi_patient/screens/profile_screen/privacy_settings_screen.dart';
 import 'package:atidi_patient/utils/contact_us_screen.dart';
 import 'package:atidi_patient/utils/index.dart';
 import 'package:atidi_patient/utils/privacy_policy_screen.dart';
@@ -80,10 +81,12 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
     }
   }
 
-  void _handleProfileSettings() async {
-    profileCtrl.getUserData();
+  Future<void> _handleProfileSettings() async {
+    final userDataRequest = profileCtrl.getUserData();
     homeCtrl.getMedicalList();
-    Get.to(() => ProfileScreen(userData: profileCtrl.userData.value));
+    final userData = await userDataRequest;
+    if (!mounted) return;
+    Get.to(() => ProfileScreen(userData: userData));
   }
 
   void _handleLogout() {
@@ -466,6 +469,31 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
                   );
                 }),
               ),
+              PopupMenuItem(
+                value: 'privacy_settings',
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 20,
+                  vertical: 16,
+                ),
+                child: Row(
+                  children: [
+                    const Icon(
+                      Icons.shield_outlined,
+                      size: 22,
+                      color: Colors.black87,
+                    ),
+                    const SizedBox(width: 14),
+                    Text(
+                      'Privacy & Security',
+                      style: AppTextStyles.roboto.copyWith(
+                        fontSize: 15,
+                        fontWeight: FontWeight.w600,
+                        color: Colors.black87,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
               PopupMenuItem<String>(
                 enabled: false,
                 padding: const EdgeInsets.symmetric(
@@ -577,6 +605,9 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
               switch (value) {
                 case 'profile':
                   _handleProfileSettings();
+                  break;
+                case 'privacy_settings':
+                  Get.to(() => const PrivacySettingsScreen());
                   break;
                 case 'logout':
                   _handleLogout();

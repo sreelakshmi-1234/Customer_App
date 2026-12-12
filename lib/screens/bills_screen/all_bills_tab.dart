@@ -114,6 +114,15 @@ class _AllBillsTabState extends State<AllBillsTab> {
                     child: Column(
                       mainAxisSize: MainAxisSize.min,
                       children: [
+                        Align(
+                          alignment: Alignment.centerRight,
+                          child: IconButton(
+                            tooltip: 'Close filters',
+                            visualDensity: VisualDensity.compact,
+                            onPressed: _hideFilterMenu,
+                            icon: const Icon(Icons.close, size: 20),
+                          ),
+                        ),
                         _FilterMenuItem(
                           title: 'All',
                           isChecked: allFilter.value,

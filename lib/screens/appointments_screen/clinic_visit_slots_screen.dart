@@ -556,49 +556,26 @@ class ClinicVisitSlotsScreen extends StatelessWidget {
                         ),
                         const SizedBox(height: 4),
                         Obx(() {
-                          if (index == controller.selectedDateIndex.value &&
-                              controller.customSelectedDate.value == null) {
-                            final allSlots = <String>[];
-                            final currentDoctorId = controller
-                                .getCurrentDoctorId();
-                            if (currentDoctorId != null) {
-                              final timeSlotsResponse =
-                                  appointmentCtrl.timeSlotsResponse.value;
-                              if (timeSlotsResponse?.schedule != null) {
-                                for (var schedule
-                                    in timeSlotsResponse!.schedule!) {
-                                  if (schedule.slots != null &&
-                                      schedule.slots!.isNotEmpty) {
-                                    allSlots.addAll(schedule.slots!);
-                                  }
-                                }
-                              }
-                            } else {
-                              final clinicSlots =
-                                  appointmentCtrl.clinicSlotsOptions;
-                              for (var schedule in clinicSlots) {
-                                if (schedule.slots != null &&
-                                    schedule.slots!.isNotEmpty) {
-                                  allSlots.addAll(schedule.slots!);
-                                }
-                              }
-                            }
-                            final slotCount = allSlots.length;
-                            return Text(
-                              '$slotCount slots available',
-                              style: AppTextStyles.roboto.copyWith(
-                                fontSize: 10,
-                                color: AppColors.success,
-                              ),
-                            );
+                          if (controller.isLoadingAvailability.value &&
+                              controller.getAvailabilityForDate(
+                                    date['date'] as DateTime,
+                                  ) ==
+                                  null) {
+                            return const SizedBox(height: 14);
                           }
-                          return const Center(child: SizedBox(height: 14));
+                          return Text(
+                            '${controller.getSlotCountForDateTab(index)} slots available',
+                            style: AppTextStyles.roboto.copyWith(
+                              fontSize: 10,
+                              color: AppColors.success,
+                            ),
+                          );
                         }),
                       ],
                     ),
                   ),
                 );
-              }).toList(),
+              }),
               GestureDetector(
                 onTap: () => _showDatePicker(context, controller),
                 child: Obx(() {
@@ -637,7 +614,9 @@ class ClinicVisitSlotsScreen extends StatelessWidget {
                             ),
                             const SizedBox(width: 4),
                             Text(
-                              'Select Date',
+                              isCustomDateSelected
+                                  ? controller.getSelectedDateDisplay()
+                                  : 'Select Date',
                               style: AppTextStyles.roboto.copyWith(
                                 fontSize: 14,
                                 fontWeight: FontWeight.w600,
@@ -703,26 +682,258 @@ class ClinicVisitSlotsScreen extends StatelessWidget {
     ClinicVisitSlotsController controller,
   ) async {
     final now = DateTime.now();
-    final firstDate = now;
-    final lastDate = now.add(const Duration(days: 365));
+    final initialDate = controller.customSelectedDate.value ?? now;
+    var displayedMonth = DateTime(initialDate.year, initialDate.month);
+    await controller.loadMonthAvailability(displayedMonth);
+    if (!context.mounted) return;
 
-    final pickedDate = await showDatePicker(
+    final pickedDate = await showDialog<DateTime>(
       context: context,
-      initialDate: controller.customSelectedDate.value ?? now,
-      firstDate: firstDate,
-      lastDate: lastDate,
-      builder: (context, child) {
-        return Theme(
-          data: Theme.of(context).copyWith(
-            colorScheme: ColorScheme.light(
-              primary: AppColors.primary,
-              onPrimary: Colors.white,
-              onSurface: AppColors.textPrimary,
+      builder: (dialogContext) => StatefulBuilder(
+        builder: (dialogContext, setDialogState) {
+          final today = DateTime(now.year, now.month, now.day);
+          final lastDate = today.add(const Duration(days: 365));
+          final monthStart = DateTime(
+            displayedMonth.year,
+            displayedMonth.month,
+          );
+          final firstWeekday = monthStart.weekday % 7;
+          final daysInMonth = DateUtils.getDaysInMonth(
+            displayedMonth.year,
+            displayedMonth.month,
+          );
+          final weekCount = (firstWeekday + daysInMonth + 6) ~/ 7;
+          const monthNames = [
+            'January',
+            'February',
+            'March',
+            'April',
+            'May',
+            'June',
+            'July',
+            'August',
+            'September',
+            'October',
+            'November',
+            'December',
+          ];
+          final canGoBack = monthStart.isAfter(
+            DateTime(today.year, today.month),
+          );
+          final canGoForward = monthStart.isBefore(
+            DateTime(lastDate.year, lastDate.month),
+          );
+
+          Widget legendItem(Color color, String label) {
+            return Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Container(
+                  width: 10,
+                  height: 10,
+                  decoration: BoxDecoration(
+                    color: color,
+                    shape: BoxShape.circle,
+                  ),
+                ),
+                const SizedBox(width: 4),
+                Text(label, style: const TextStyle(fontSize: 10)),
+              ],
+            );
+          }
+
+          return AlertDialog(
+            alignment: Alignment.center,
+            titlePadding: const EdgeInsets.fromLTRB(16, 16, 8, 8),
+            contentPadding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
+            title: Row(
+              children: [
+                Expanded(
+                  child: Text(
+                    '${monthNames[displayedMonth.month - 1]} ${displayedMonth.year}',
+                    style: AppTextStyles.roboto.copyWith(
+                      fontSize: 18,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                ),
+                IconButton(
+                  onPressed:
+                      canGoBack && !controller.isLoadingAvailability.value
+                      ? () async {
+                          setDialogState(() {
+                            displayedMonth = DateTime(
+                              displayedMonth.year,
+                              displayedMonth.month - 1,
+                            );
+                          });
+                          final request = controller.loadMonthAvailability(
+                            displayedMonth,
+                          );
+                          setDialogState(() {});
+                          await request;
+                          if (dialogContext.mounted) setDialogState(() {});
+                        }
+                      : null,
+                  icon: const Icon(Icons.chevron_left),
+                ),
+                IconButton(
+                  onPressed:
+                      canGoForward && !controller.isLoadingAvailability.value
+                      ? () async {
+                          setDialogState(() {
+                            displayedMonth = DateTime(
+                              displayedMonth.year,
+                              displayedMonth.month + 1,
+                            );
+                          });
+                          final request = controller.loadMonthAvailability(
+                            displayedMonth,
+                          );
+                          setDialogState(() {});
+                          await request;
+                          if (dialogContext.mounted) setDialogState(() {});
+                        }
+                      : null,
+                  icon: const Icon(Icons.chevron_right),
+                ),
+              ],
             ),
-          ),
-          child: child!,
-        );
-      },
+            content: SizedBox(
+              width: 340,
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  if (controller.isLoadingAvailability.value)
+                    const LinearProgressIndicator(),
+                  Row(
+                    children: ['S', 'M', 'T', 'W', 'T', 'F', 'S']
+                        .map(
+                          (day) => Expanded(
+                            child: Center(
+                              child: Text(
+                                day,
+                                style: AppTextStyles.roboto.copyWith(
+                                  fontSize: 12,
+                                  color: AppColors.textSecondary,
+                                ),
+                              ),
+                            ),
+                          ),
+                        )
+                        .toList(),
+                  ),
+                  const SizedBox(height: 8),
+                  SizedBox(
+                    height: weekCount * 39,
+                    child: GridView.builder(
+                      physics: const NeverScrollableScrollPhysics(),
+                      itemCount: weekCount * 7,
+                      gridDelegate:
+                          const SliverGridDelegateWithFixedCrossAxisCount(
+                            crossAxisCount: 7,
+                            childAspectRatio: 1.15,
+                          ),
+                      itemBuilder: (context, index) {
+                        final dayNumber = index - firstWeekday + 1;
+                        if (dayNumber < 1 || dayNumber > daysInMonth) {
+                          return const SizedBox.shrink();
+                        }
+
+                        final date = DateTime(
+                          displayedMonth.year,
+                          displayedMonth.month,
+                          dayNumber,
+                        );
+                        final availability = controller.getAvailabilityForDate(
+                          date,
+                        );
+                        final isInRange =
+                            !date.isBefore(today) && !date.isAfter(lastDate);
+                        final isAvailable =
+                            availability == null ||
+                            availability.status == 'available';
+                        final isSelected =
+                            controller.customSelectedDate.value?.year ==
+                                date.year &&
+                            controller.customSelectedDate.value?.month ==
+                                date.month &&
+                            controller.customSelectedDate.value?.day ==
+                                date.day;
+                        final backgroundColor = !isInRange
+                            ? Colors.grey.shade200
+                            : availability?.status == 'available'
+                            ? Colors.green.shade100
+                            : availability?.status == 'fully_booked'
+                            ? Colors.grey.shade300
+                            : availability?.status == 'closed'
+                            ? Colors.red.shade100
+                            : Colors.transparent;
+                        final foregroundColor =
+                            availability?.status == 'available'
+                            ? Colors.green.shade800
+                            : availability?.status == 'closed'
+                            ? Colors.red.shade700
+                            : AppColors.textPrimary;
+
+                        return Center(
+                          child: InkWell(
+                            onTap: isInRange && isAvailable
+                                ? () => Navigator.of(dialogContext).pop(date)
+                                : null,
+                            customBorder: const CircleBorder(),
+                            child: Container(
+                              width: 36,
+                              height: 36,
+                              alignment: Alignment.center,
+                              decoration: BoxDecoration(
+                                color: backgroundColor,
+                                shape: BoxShape.circle,
+                                border: isSelected
+                                    ? Border.all(
+                                        color: AppColors.primary,
+                                        width: 2,
+                                      )
+                                    : null,
+                              ),
+                              child: Text(
+                                '$dayNumber',
+                                style: TextStyle(
+                                  color: isInRange
+                                      ? foregroundColor
+                                      : Colors.grey.shade400,
+                                  fontWeight: FontWeight.w600,
+                                ),
+                              ),
+                            ),
+                          ),
+                        );
+                      },
+                    ),
+                  ),
+                  const SizedBox(height: 8),
+                  Wrap(
+                    alignment: WrapAlignment.center,
+                    spacing: 10,
+                    runSpacing: 6,
+                    children: [
+                      legendItem(Colors.green.shade100, 'Available'),
+                      legendItem(Colors.red.shade100, 'Closed'),
+                      legendItem(Colors.grey.shade300, 'Fully booked'),
+                    ],
+                  ),
+                ],
+              ),
+            ),
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.of(dialogContext).pop(),
+                child: const Text('Cancel'),
+              ),
+            ],
+          );
+        },
+      ),
     );
 
     if (pickedDate != null) {
@@ -790,7 +1001,7 @@ class ClinicVisitSlotsScreen extends StatelessWidget {
                                 preSelectedDate: selectedDate,
                                 preSelectedTimeSlot: selectedTimeSlot,
                               ),
-                            );
+                            )?.then((_) => controller.refreshAvailability());
                           },
                           child: Container(
                             padding: const EdgeInsets.symmetric(
@@ -857,7 +1068,7 @@ class ClinicVisitSlotsScreen extends StatelessWidget {
                                   preSelectedDate: selectedDate,
                                   preSelectedTimeSlot: selectedTimeSlot,
                                 ),
-                              );
+                              )?.then((_) => controller.refreshAvailability());
                             },
                             child: Container(
                               padding: const EdgeInsets.symmetric(

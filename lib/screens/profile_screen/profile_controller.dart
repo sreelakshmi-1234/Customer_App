@@ -1,3 +1,4 @@
+import 'package:atidi_patient/api_service/dio_client.dart';
 import 'package:atidi_patient/models/profile_model/add_user_response.dart';
 import 'package:atidi_patient/models/profile_model/profile_update.dart';
 import 'package:atidi_patient/models/profile_model/relation_response.dart';
@@ -306,6 +307,7 @@ class ProfileController extends BaseController {
     }
 
     if (isSwitched) {
+      await DioClient.instance.setAuthToken(splashCtrl.token);
       isRelationsExpanded.value = false;
       successToast(message: 'Switched successfully');
       Future.delayed(const Duration(milliseconds: 200), () {
@@ -369,8 +371,7 @@ class ProfileController extends BaseController {
     try {
       isLoading.value = true;
       final response = await HomeRepo().deleteClinicImage(body);
-      final isSuccess =
-          response['success']?.toString().toLowerCase() == 'true';
+      final isSuccess = response['success']?.toString().toLowerCase() == 'true';
       if (isSuccess) {
         await getUserData();
       }
@@ -380,10 +381,7 @@ class ProfileController extends BaseController {
       };
     } catch (e) {
       print('Error deleting profile image: $e');
-      return {
-        'success': false,
-        'message': e.toString(),
-      };
+      return {'success': false, 'message': e.toString()};
     } finally {
       isLoading.value = false;
     }
