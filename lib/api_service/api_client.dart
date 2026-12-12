@@ -15,12 +15,14 @@ class ApiClient {
     String path, {
     Map<String, dynamic>? queryParameters,
     dynamic body,
+    Map<String, dynamic>? headers,
   }) async {
     try {
       final response = await _dioClient.get<dynamic>(
         path,
         queryParameters: queryParameters,
         data: body,
+        options: headers != null ? Options(headers: headers) : null,
       );
       if (response.statusCode == 401 && splashCtrl.isLogin) {
         loginCtrl.logoutAndClearAll();
@@ -38,9 +40,23 @@ class ApiClient {
     String path,
     dynamic body, {
     Map<String, dynamic>? headers,
+    bool disableRetry = false,
+    bool disableCacheFallback = false,
+    Duration? connectTimeout,
+    Duration? sendTimeout,
+    Duration? receiveTimeout,
   }) async {
     try {
-      final options = headers != null ? Options(headers: headers) : null;
+      final options = Options(
+        headers: headers,
+        extra: {
+          'disableRetry': disableRetry,
+          'disableCacheFallback': disableCacheFallback,
+        },
+        connectTimeout: connectTimeout,
+        sendTimeout: sendTimeout,
+        receiveTimeout: receiveTimeout,
+      );
       final response = await _dioClient.post<dynamic>(
         path,
         data: body,
@@ -161,6 +177,16 @@ class ApiClient {
       } else if (data is Map && data.containsKey('error')) {
         return data['error'] as String;
       }
+    }
+    switch (error.type) {
+      case DioExceptionType.connectionError:
+        return 'Could not connect to the server. Check your connection and API URL.';
+      case DioExceptionType.connectionTimeout:
+      case DioExceptionType.sendTimeout:
+      case DioExceptionType.receiveTimeout:
+        return 'The server took too long to respond. Please try again.';
+      default:
+        break;
     }
     return error.message ?? 'An error occurred';
   }

@@ -385,31 +385,6 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
                   ],
                 ),
               ),
-              PopupMenuItem(
-                value: 'privacy_settings',
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 20,
-                  vertical: 16,
-                ),
-                child: Row(
-                  children: [
-                    Icon(
-                      Icons.privacy_tip_outlined,
-                      size: 22,
-                      color: Colors.black87,
-                    ),
-                    const SizedBox(width: 14),
-                    Text(
-                      'Privacy Settings',
-                      style: AppTextStyles.roboto.copyWith(
-                        fontSize: 15,
-                        fontWeight: FontWeight.w600,
-                        color: Colors.black87,
-                      ),
-                    ),
-                  ],
-                ),
-              ),
               PopupMenuItem<String>(
                 enabled: false,
                 padding: const EdgeInsets.symmetric(
@@ -493,6 +468,31 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
                     ],
                   );
                 }),
+              ),
+              PopupMenuItem(
+                value: 'privacy_settings',
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 20,
+                  vertical: 16,
+                ),
+                child: Row(
+                  children: [
+                    const Icon(
+                      Icons.shield_outlined,
+                      size: 22,
+                      color: Colors.black87,
+                    ),
+                    const SizedBox(width: 14),
+                    Text(
+                      'Privacy & Security',
+                      style: AppTextStyles.roboto.copyWith(
+                        fontSize: 15,
+                        fontWeight: FontWeight.w600,
+                        color: Colors.black87,
+                      ),
+                    ),
+                  ],
+                ),
               ),
               PopupMenuItem<String>(
                 enabled: false,
