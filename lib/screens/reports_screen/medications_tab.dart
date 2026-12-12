@@ -380,9 +380,7 @@ class _PrescriptionCard extends StatelessWidget {
       action: 'download',
     );
 
-    if (success) {
-      successToast(message: 'Prescription downloaded successfully');
-    } else {
+    if (!success) {
       warningToast(message: 'Failed to download prescription');
     }
   }
